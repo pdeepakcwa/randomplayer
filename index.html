@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="manifest" href="manifest.json">
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Android Stack Player - Fixed</title>
+    <style>
+        body { background: #000; color: white; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; padding: 10px; margin: 0; }
+        .stack-container {
+            width: 95vw; max-width: 360px; height: 55vh;
+            display: flex; flex-direction: column; border: 2px solid #444; border-radius: 15px; overflow: hidden; margin-bottom: 10px;
+        }
+        video { width: 100%; height: 33.33%; object-fit: cover; background: #111; border-bottom: 1px solid #222; }
+        .ui-panel { width: 95vw; max-width: 360px; display: flex; flex-direction: column; gap: 8px; }
+        .input-group { display: flex; gap: 5px; }
+        input[type="url"] { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #555; background: #222; color: white; font-size: 13px; }
+        .btn-load { background: #6366f1; color: white; padding: 0 12px; border-radius: 8px; border: none; font-weight: bold; }
+        input[type="range"] { width: 100%; cursor: pointer; accent-color: #6366f1; }
+        .time-display { font-size: 11px; display: flex; justify-content: space-between; color: #aaa; }
+        .controls-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+        button { padding: 12px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; font-size: 13px; color: white; }
+        .btn-blue { background: #2563eb; }
+        .btn-green { background: #059669; }
+        .btn-gray { background: #444; }
+        .speed-control { display: flex; align-items: center; justify-content: space-between; background: #222; padding: 8px; border-radius: 8px; font-size: 13px; }
+        select { background: #333; color: white; border: none; padding: 4px; border-radius: 4px; }
+        input[type="file"] { background: #111; padding: 8px; border-radius: 8px; color: #888; border: 1px dashed #444; font-size: 11px; }
+        .status { font-size: 11px; color: #666; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <div class="stack-container">
+        <video id="slot1" playsinline preload="auto"></video>
+        <video id="slot2" playsinline preload="auto"></video>
+        <video id="slot3" playsinline preload="auto"></video>
+    </div>
+
+    <div class="ui-panel">
+        <div class="input-group">
+            <input type="url" id="urlInput" placeholder="Paste video URL here...">
+            <button class="btn-load" onclick="loadFromURL()">LOAD</button>
+        </div>
+
+        <div class="time-display">
+            <span id="currentTime">0:00</span>
+            <input type="range" id="seekBar" value="0" step="0.1" style="margin: 0 10px;">
+            <span id="durationTime">0:00</span>
+        </div>
+
+        <div class="controls-grid">
+            <button class="btn-gray" onclick="skip(-15)">-15s</button>
+            <button class="btn-blue" id="playBtn" onclick="togglePlay()">PLAY ALL</button>
+            <button class="btn-gray" onclick="skip(15)">+15s</button>
+        </div>
+
+        <div class="controls-grid">
+            <button class="btn-green" style="grid-column: span 2;" onclick="generateRandomStack()">RANDOMIZE STACK</button>
+            <div class="speed-control">
+                <span>Speed:</span>
+                <select id="speedSel" onchange="changeSpeed()">
+                    <option value="0.5">0.5x</option>
+                    <option value="1" selected>1x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="2">2x</option>
+                    <option value="4">4x</option>
+                </select>
+            </div>
+        </div>
+
+        <input type="file" id="filePicker" accept="video/*">
+        <div class="status" id="statusMsg">Select a file or URL</div>
+    </div>
+
+    <script>
+        const vids = [document.getElementById('slot1'), document.getElementById('slot2'), document.getElementById('slot3')];
+        const playBtn = document.getElementById('playBtn');
+        const seekBar = document.getElementById('seekBar');
+        const speedSel = document.getElementById('speedSel');
+        const statusMsg = document.getElementById('statusMsg');
+        let currentBlobUrl = null;
+
+        function loadSource(src) {
+            statusMsg.innerText = "Processing video...";
+            vids.forEach((v, index) => {
+                v.pause();
+                v.removeAttribute('src'); 
+                v.load();
+                v.src = src;
+                v.load();
+                v.muted = false; // Prepare for triple audio
+            });
+            playBtn.innerText = "PLAY ALL";
+        }
+
+        function loadFromURL() {
+            const url = document.getElementById('urlInput').value.trim();
+            if (url) loadSource(url);
+        }
+
+        document.getElementById('filePicker').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                // Clean up old memory if a file was previously loaded
+                if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
+                
+                currentBlobUrl = URL.createObjectURL(file);
+                loadSource(currentBlobUrl);
+                statusMsg.innerText = "Local file loaded!";
+            }
+        });
+
+        function togglePlay() {
+            if (vids[0].paused) {
+                vids.forEach(v => {
+                    v.muted = false;
+                    v.play().catch(err => console.log("Play error: ", err));
+                });
+                playBtn.innerText = "PAUSE";
+            } else {
+                vids.forEach(v => v.pause());
+                playBtn.innerText = "PLAY ALL";
+            }
+        }
+
+        function skip(seconds) {
+            vids.forEach(v => v.currentTime += seconds);
+        }
+
+        function changeSpeed() {
+            const speed = parseFloat(speedSel.value);
+            vids.forEach(v => v.playbackRate = speed);
+        }
+
+        function generateRandomStack() {
+            const dur = vids[0].duration;
+            if (!dur) return;
+            vids.forEach(v => {
+                v.currentTime = Math.random() * (dur - 15);
+            });
+        }
+
+        vids[0].addEventListener('loadedmetadata', () => {
+            seekBar.max = vids[0].duration;
+            document.getElementById('durationTime').innerText = formatTime(vids[0].duration);
+        });
+
+        vids[0].addEventListener('timeupdate', () => {
+            seekBar.value = vids[0].currentTime;
+            document.getElementById('currentTime').innerText = formatTime(vids[0].currentTime);
+        });
+
+        seekBar.addEventListener('input', () => {
+            vids[0].currentTime = seekBar.value; 
+        });
+
+        function formatTime(secs) {
+            let m = Math.floor(secs / 60);
+            let s = Math.floor(secs % 60);
+            return m + ":" + (s < 10 ? "0" + s : s);
+        }
+    </script>
+</body>
+</html> 

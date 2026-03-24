@@ -1,0 +1,20 @@
+{
+  "name": "Android Stack Player",
+  "short_name": "StackPlayer",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#6366f1",
+  "icons": [
+    {
+      "src": "https://via.placeholder.com/192/6366f1/ffffff?text=SP",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "https://via.placeholder.com/512/6366f1/ffffff?text=StackPlayer",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+} 
