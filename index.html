@@ -1,170 +1,227 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <link rel="manifest" href="manifest.json">
-<script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js');
-  }
-</script>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Android Stack Player - Fixed</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pro Stack Gesture Player</title>
     <style>
-        body { background: #000; color: white; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; padding: 10px; margin: 0; }
-        .stack-container {
-            width: 95vw; max-width: 360px; height: 55vh;
-            display: flex; flex-direction: column; border: 2px solid #444; border-radius: 15px; overflow: hidden; margin-bottom: 10px;
+        :root {
+            --primary: #6366f1;
+            --glass: rgba(15, 23, 42, 0.85);
+            --border: rgba(255, 255, 255, 0.1);
         }
-        video { width: 100%; height: 33.33%; object-fit: cover; background: #111; border-bottom: 1px solid #222; }
-        .ui-panel { width: 95vw; max-width: 360px; display: flex; flex-direction: column; gap: 8px; }
-        .input-group { display: flex; gap: 5px; }
-        input[type="url"] { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #555; background: #222; color: white; font-size: 13px; }
-        .btn-load { background: #6366f1; color: white; padding: 0 12px; border-radius: 8px; border: none; font-weight: bold; }
-        input[type="range"] { width: 100%; cursor: pointer; accent-color: #6366f1; }
-        .time-display { font-size: 11px; display: flex; justify-content: space-between; color: #aaa; }
-        .controls-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-        button { padding: 12px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; font-size: 13px; color: white; }
-        .btn-blue { background: #2563eb; }
-        .btn-green { background: #059669; }
-        .btn-gray { background: #444; }
-        .speed-control { display: flex; align-items: center; justify-content: space-between; background: #222; padding: 8px; border-radius: 8px; font-size: 13px; }
-        select { background: #333; color: white; border: none; padding: 4px; border-radius: 4px; }
-        input[type="file"] { background: #111; padding: 8px; border-radius: 8px; color: #888; border: 1px dashed #444; font-size: 11px; }
-        .status { font-size: 11px; color: #666; text-align: center; }
+
+        body, html { 
+            margin: 0; padding: 0; width: 100vw; height: 100vh; 
+            background: #000; font-family: system-ui, sans-serif; overflow: hidden; touch-action: none;
+        }
+
+        .fullscreen-stack {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; z-index: 1;
+        }
+
+        video { width: 100%; height: 33.333%; object-fit: cover; background: #000; pointer-events: none; }
+
+        #gestureLayer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 50; }
+
+        #feedback {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: white; font-size: 20px; font-weight: bold;
+            background: rgba(0,0,0,0.7); padding: 12px 24px; border-radius: 50px;
+            pointer-events: none; opacity: 0; transition: opacity 0.2s; z-index: 200;
+            border: 1px solid var(--border);
+        }
+
+        .floating-ui {
+            position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+            width: 90%; max-width: 400px; background: var(--glass);
+            backdrop-filter: blur(20px); border: 1px solid var(--border); border-radius: 28px; padding: 20px;
+            z-index: 100; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .floating-ui.hidden { opacity: 0; transform: translate(-50%, 40px); pointer-events: none; }
+
+        .tab-nav { display: flex; gap: 5px; margin-bottom: 15px; background: rgba(0,0,0,0.3); padding: 5px; border-radius: 15px; }
+        .tab-btn { flex: 1; padding: 10px; border: none; background: transparent; color: #94a3b8; border-radius: 10px; font-size: 11px; font-weight: bold; cursor: pointer; }
+        .tab-btn.active { background: var(--primary); color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .main-btn { width: 100%; padding: 14px; border-radius: 14px; border: none; font-weight: bold; cursor: pointer; background: var(--primary); color: white; margin-top: 10px; }
     </style>
 </head>
 <body>
 
-    <div class="stack-container">
-        <video id="slot1" playsinline preload="auto"></video>
-        <video id="slot2" playsinline preload="auto"></video>
-        <video id="slot3" playsinline preload="auto"></video>
+    <div class="fullscreen-stack">
+        <video id="v1" playsinline loop muted></video>
+        <video id="v2" playsinline loop muted></video>
+        <video id="v3" playsinline loop muted></video>
     </div>
 
-    <div class="ui-panel">
-        <div class="input-group">
-            <input type="url" id="urlInput" placeholder="Paste video URL here...">
-            <button class="btn-load" onclick="loadFromURL()">LOAD</button>
+    <div id="gestureLayer"></div>
+    <div id="feedback"></div>
+
+    <div class="floating-ui" id="dock">
+        <div class="tab-nav">
+            <button class="tab-btn active" onclick="switchTab(event, 't-play')">PLAYER</button>
+            <button class="tab-btn" onclick="switchTab(event, 't-src')">SOURCE</button>
         </div>
 
-        <div class="time-display">
-            <span id="currentTime">0:00</span>
-            <input type="range" id="seekBar" value="0" step="0.1" style="margin: 0 10px;">
-            <span id="durationTime">0:00</span>
+        <div id="t-play" class="tab-content active">
+            <input type="range" id="mainSeek" value="0" step="0.1" style="width:100%; accent-color:var(--primary);">
+            <button class="main-btn" id="playStatus" onclick="allPlay()">PLAY ALL</button>
         </div>
 
-        <div class="controls-grid">
-            <button class="btn-gray" onclick="skip(-15)">-15s</button>
-            <button class="btn-blue" id="playBtn" onclick="togglePlay()">PLAY ALL</button>
-            <button class="btn-gray" onclick="skip(15)">+15s</button>
+        <div id="t-src" class="tab-content">
+            <input type="url" id="linkIn" placeholder="Video URL..." style="width:100%; padding:12px; background:#000; border:1px solid #333; color:#fff; border-radius:10px; box-sizing:border-box;">
+            <button class="main-btn" onclick="applyUrl()">LOAD SOURCE</button>
+            <input type="file" id="upFile" accept="video/*" style="margin-top:10px; color:#888; font-size:11px;">
         </div>
-
-        <div class="controls-grid">
-            <button class="btn-green" style="grid-column: span 2;" onclick="generateRandomStack()">RANDOMIZE STACK</button>
-            <div class="speed-control">
-                <span>Speed:</span>
-                <select id="speedSel" onchange="changeSpeed()">
-                    <option value="0.5">0.5x</option>
-                    <option value="1" selected>1x</option>
-                    <option value="1.5">1.5x</option>
-                    <option value="2">2x</option>
-                    <option value="4">4x</option>
-                </select>
-            </div>
-        </div>
-
-        <input type="file" id="filePicker" accept="video/*">
-        <div class="status" id="statusMsg">Select a file or URL</div>
     </div>
 
     <script>
-        const vids = [document.getElementById('slot1'), document.getElementById('slot2'), document.getElementById('slot3')];
-        const playBtn = document.getElementById('playBtn');
-        const seekBar = document.getElementById('seekBar');
-        const speedSel = document.getElementById('speedSel');
-        const statusMsg = document.getElementById('statusMsg');
-        let currentBlobUrl = null;
+        const vids = [document.getElementById('v1'), document.getElementById('v2'), document.getElementById('v3')];
+        const dock = document.getElementById('dock');
+        const feedback = document.getElementById('feedback');
+        
+        let hideThread;
+        let lastTap = 0;
+        let touchStartPos = { x: 0, y: 0 };
+        let longPressTimer;
 
-        function loadSource(src) {
-            statusMsg.innerText = "Processing video...";
-            vids.forEach((v, index) => {
-                v.pause();
-                v.removeAttribute('src'); 
-                v.load();
-                v.src = src;
-                v.load();
-                v.muted = false; // Prepare for triple audio
-            });
-            playBtn.innerText = "PLAY ALL";
-        }
+        // --- Gesture Logic ---
+        gestureLayer.addEventListener('touchstart', (e) => {
+            const touch = e.touches[0];
+            touchStartPos = { x: touch.clientX, y: touch.clientY };
+            const isRightSide = touch.clientX > window.innerWidth / 2;
 
-        function loadFromURL() {
-            const url = document.getElementById('urlInput').value.trim();
-            if (url) loadSource(url);
-        }
+            // Double Tap Logic
+            const now = Date.now();
+            if (now - lastTap < 300) {
+                clearTimeout(longPressTimer);
+                if (isRightSide) skipAll(15); else skipAll(-15);
+                showFeedback(isRightSide ? "Forward 15s" : "Back 15s");
+                return;
+            }
+            lastTap = now;
 
-        document.getElementById('filePicker').addEventListener('change', function(e) {
-            const file = e.target.files[0];
-            if (file) {
-                // Clean up old memory if a file was previously loaded
-                if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
-                
-                currentBlobUrl = URL.createObjectURL(file);
-                loadSource(currentBlobUrl);
-                statusMsg.innerText = "Local file loaded!";
+            // Long Press Speed
+            longPressTimer = setTimeout(() => {
+                const speed = isRightSide ? 4 : 2;
+                vids.forEach(v => v.playbackRate = speed);
+                showFeedback(speed + "x Speed");
+            }, 500);
+        });
+
+        gestureLayer.addEventListener('touchend', (e) => {
+            clearTimeout(longPressTimer);
+            vids.forEach(v => v.playbackRate = 1);
+            hideFeedback();
+
+            const touchEnd = e.changedTouches[0];
+            const distX = touchEnd.clientX - touchStartPos.x;
+            const distY = touchEnd.clientY - touchStartPos.y;
+
+            // Determine which 1/3 section was touched (0, 1, or 2)
+            const sectionIndex = Math.floor((touchStartPos.y / window.innerHeight) * 3);
+
+            // SWIPE UP (Global Randomize)
+            if (distY < -100) {
+                randomizeAll();
+                showFeedback("All Randomized");
+            } 
+            // SWIPE DOWN (Sectional Randomize)
+            else if (distY > 100) {
+                randomizeOne(sectionIndex);
+                showFeedback(`Slot ${sectionIndex + 1} Randomized`);
+            }
+            // SINGLE TAP (Audio Solo + UI Toggle)
+            else if (Math.abs(distY) < 10 && Math.abs(distX) < 10) {
+                if (Date.now() - lastTap > 250) {
+                    soloAudio(sectionIndex);
+                    resetTimer();
+                }
             }
         });
 
-        function togglePlay() {
+        function showFeedback(text) {
+            feedback.innerText = text;
+            feedback.style.opacity = "1";
+        }
+
+        function hideFeedback() {
+            setTimeout(() => feedback.style.opacity = "0", 600);
+        }
+
+        // --- Actions ---
+        function soloAudio(idx) {
+            vids.forEach((v, i) => v.muted = (i !== idx));
+        }
+
+        function randomizeOne(idx) {
+            if (vids[idx].duration) {
+                vids[idx].currentTime = Math.random() * (vids[idx].duration - 2);
+            }
+        }
+
+        function randomizeAll() {
+            vids.forEach((v, i) => randomizeOne(i));
+        }
+
+        function skipAll(s) {
+            vids.forEach(v => v.currentTime += s);
+        }
+
+        function allPlay() {
             if (vids[0].paused) {
-                vids.forEach(v => {
-                    v.muted = false;
-                    v.play().catch(err => console.log("Play error: ", err));
-                });
-                playBtn.innerText = "PAUSE";
+                vids.forEach(v => v.play());
+                document.getElementById('playStatus').innerText = "PAUSE ALL";
+                resetTimer();
             } else {
                 vids.forEach(v => v.pause());
-                playBtn.innerText = "PLAY ALL";
+                document.getElementById('playStatus').innerText = "PLAY ALL";
+                dock.classList.remove('hidden');
             }
         }
 
-        function skip(seconds) {
-            vids.forEach(v => v.currentTime += seconds);
+        function resetTimer() {
+            dock.classList.remove('hidden');
+            clearTimeout(hideThread);
+            if (!vids[0].paused) {
+                hideThread = setTimeout(() => dock.classList.add('hidden'), 3000);
+            }
         }
 
-        function changeSpeed() {
-            const speed = parseFloat(speedSel.value);
-            vids.forEach(v => v.playbackRate = speed);
+        function switchTab(e, id) {
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            e.currentTarget.classList.add('active');
         }
 
-        function generateRandomStack() {
-            const dur = vids[0].duration;
-            if (!dur) return;
-            vids.forEach(v => {
-                v.currentTime = Math.random() * (dur - 15);
-            });
+        // --- Source Loading ---
+        function applyUrl() {
+            const url = document.getElementById('linkIn').value;
+            if(url) vids.forEach(v => { v.src = url; v.load(); v.muted = false; });
         }
 
-        vids[0].addEventListener('loadedmetadata', () => {
-            seekBar.max = vids[0].duration;
-            document.getElementById('durationTime').innerText = formatTime(vids[0].duration);
-        });
+        document.getElementById('upFile').onchange = (e) => {
+            const url = URL.createObjectURL(e.target.files[0]);
+            vids.forEach(v => { v.src = url; v.load(); v.muted = false; });
+        };
 
-        vids[0].addEventListener('timeupdate', () => {
-            seekBar.value = vids[0].currentTime;
-            document.getElementById('currentTime').innerText = formatTime(vids[0].currentTime);
-        });
+        // Sync Seek
+        vids[0].ontimeupdate = () => {
+            document.getElementById('mainSeek').value = vids[0].currentTime;
+        };
+        vids[0].onloadedmetadata = () => {
+            document.getElementById('mainSeek').max = vids[0].duration;
+        };
+        document.getElementById('mainSeek').oninput = (e) => {
+            vids.forEach(v => v.currentTime = e.target.value);
+        };
 
-        seekBar.addEventListener('input', () => {
-            vids[0].currentTime = seekBar.value; 
-        });
-
-        function formatTime(secs) {
-            let m = Math.floor(secs / 60);
-            let s = Math.floor(secs % 60);
-            return m + ":" + (s < 10 ? "0" + s : s);
-        }
+        resetTimer();
     </script>
 </body>
-</html> 
+</html>
